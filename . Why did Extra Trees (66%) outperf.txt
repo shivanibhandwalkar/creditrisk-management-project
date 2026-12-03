@@ -1,0 +1,36 @@
+. Why did Extra Trees (66%) outperform XGBoost (63%) on this dataset?
+What interviewers are testing: Whether you understand bias-variance tradeoffs on small tabular datasets rather than blindly assuming gradient boosting always wins.
+
+Strong Answer:
+
+"After cleaning missing account values, our dataset was relatively small—522 records with 417 training samples. Gradient boosted models like XGBoost build trees sequentially to minimize residual errors, which makes them prone to overfitting small, noisy datasets even with regularization. Extra Trees (Extremely Randomized Trees) builds trees independently using random cut-points rather than greedy optimal splits. That extra randomization dramatically reduces variance, helping it generalize better on a 105-sample test set."
+
+2. Why did you use LabelEncoder on nominal features (like Housing or Sex), and what is the caveat?
+What interviewers are testing: Awareness of encoding pitfalls (introducing false ordinality) and how tree models interact with integer-encoded categories.
+
+Strong Answer:
+
+"Because we exclusively used tree-based models (Decision Tree, Random Forest, Extra Trees, and XGBoost), feature scaling wasn't required and trees can split around integer thresholds without assuming linear distance. However, LabelEncoder assigns arbitrary integers (e.g., 0, 1, 2), which introduces artificial ordinality. While acceptable for a baseline with low-cardinality features like Sex and Housing, in a production iteration I would switch to OneHotEncoder (with handle_unknown='ignore') or OrdinalEncoder only for genuinely ranked variables like Saving accounts (little to rich) to prevent trees from making artificial range splits."
+
+3. How did you handle class imbalance, and why wasn't accuracy alone enough for credit risk?
+What interviewers are testing: Business awareness in fintech/banking—missing a high-risk defaulter costs far more than rejecting a good applicant.
+
+Strong Answer:
+
+"The raw dataset had a 70/30 split (56/44 after cleaning), so we used stratified 80/20 splitting to preserve class proportions and passed class_weight='balanced' in Scikit-learn models (and scale_pos_weight in XGBoost) to penalize misclassifying the minority high-risk class.
+
+In real-world credit risk, accuracy is misleading because a false negative—approving a bad loan—carries a heavy financial default loss, whereas a false positive only loses interest margin. In production, I would optimize for Recall on the high-risk class, ROC-AUC, and PR-AUC, and tune the classification probability threshold based on the bank's cost matrix."
+
+4. You dropped 478 rows (~48% of the dataset) due to NaNs in Saving accounts and Checking account. How would you defend or improve that decision?
+What interviewers are testing: Critical thinking around data loss vs. domain signal.
+
+Strong Answer:
+
+"In credit underwriting, missing bank account records aren't always random—they often signal that an applicant lacks a formal account, which is itself a strong risk indicator. Dropping nearly half of a 1,000-row dataset shrinks training power significantly. While dropping rows kept the baseline clean, a stronger approach would be imputing NaN as an explicit 'Unknown' / 'No Account' category so the model retains all 1,000 samples and learns whether missing account history correlates with default risk."
+
+5. Why wasn't feature scaling (StandardScaler) applied, and how did you prevent data leakage during deployment?
+What interviewers are testing: Foundational ML mechanics and MLOps/serialization hygiene.
+
+Strong Answer:
+
+"Tree-based algorithms partition data using monotonic threshold splits on individual features, so they are invariant to monotonic transformations like standardization or min-max scaling. To ensure consistency and prevent skew between training and our Streamlit app, I serialized the fitted LabelEncoder instances for each categorical column alongside the tuned ExtraTreesClassifier using Joblib, guaranteeing that live user inputs undergo the exact same mapping used during training."
